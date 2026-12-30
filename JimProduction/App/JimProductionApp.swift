@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct UnpleasantApp: App {
+struct JimProductionApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
@@ -14,7 +14,7 @@ struct UnpleasantApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("Unpleasant Production", id: "main") {
+        Window("Jim Production", id: "main") {
             root.frame(minWidth: 700, minHeight: 500)
         }
         .defaultSize(width: 1280, height: 860)

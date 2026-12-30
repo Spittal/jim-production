@@ -5,4 +5,4 @@
 set -e
 source "${0:A:h}/env.sh"
 scripts/build.sh
-exec $app/Contents/MacOS/Unpleasant "$@"
+exec $app/Contents/MacOS/JimProduction "$@"

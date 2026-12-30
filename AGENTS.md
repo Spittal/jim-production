@@ -22,7 +22,7 @@ checked in. The scripts set `DEVELOPER_DIR` to Xcode.app, so `xcode-select` can 
 command-line tools.
 
 ```sh
-scripts/gen.sh      # project.yml -> Unpleasant.xcodeproj (after adding or removing files)
+scripts/gen.sh      # project.yml -> JimProduction.xcodeproj (after adding or removing files)
 scripts/run.sh      # build and run against real devices
 scripts/run.sh --replay research/tools/demo1.log [--speed 4]   # drive the UI from a capture log
 scripts/check.sh    # self-check (frames, decoder, health replayed over fail1/demo1) + unit tests
@@ -32,10 +32,10 @@ scripts/test-side.sh  # the same tests in .build/side, safe while the app is ope
 To leave the app open for the owner, use `open -n <the .app> --args …`. Started straight from an agent's shell, it is
 killed when that session ends, which looks like a crash.
 
-`Unpleasant --timeline <log>` prints a replay's verdicts once a second; `--snapshot <log> <s> <png>`
+`JimProduction --timeline <log>` prints a replay's verdicts once a second; `--snapshot <log> <s> <png>`
 renders the card grid offscreen at that point of a replay (no window chrome or glass), or, with
 `--open <name>`, that microphone's or timecode box's page (`--width` and `--height <points>` for its size). Both run from
-`.build/xcode/Build/Products/Debug/Unpleasant.app/Contents/MacOS/Unpleasant`. `scripts/check.sh` must
+`.build/xcode/Build/Products/Debug/JimProduction.app/Contents/MacOS/JimProduction`. `scripts/check.sh` must
 pass before handing work back.
 
 ## Layout
@@ -44,8 +44,9 @@ pass before handing work back.
 |---|---|
 | `docs/research/` | Findings from web research, with sources |
 | `docs/protocol/` | Device protocol references. `04-hardware-verification.md` is the source of truth |
-| `Unpleasant/` | The app: `Protocol/` (frames and parsers), `Audio/`, `Devices/` (model, health, logs), `Engine/` (commands, links, reads and the PR-2 and TC-1 services; no CoreBluetooth in it), `Bluetooth/` (the adapter to CoreBluetooth, and the lights), `Replay/`, `UI/`, `App/` (entry, self-check) |
-| `UnpleasantTests/` | Swift Testing unit tests and fixtures |
+| `JimProduction/` | The app: `Protocol/` (frames and parsers), `Audio/`, `Devices/` (model, health, logs), `Engine/` (commands, links, reads and the PR-2 and TC-1 services; no CoreBluetooth in it), `Bluetooth/` (the adapter to CoreBluetooth, and the lights), `Replay/`, `UI/`, `App/` (entry, self-check) |
+| `JimProductionTests/` | Swift Testing unit tests and fixtures |
+| `scripts/icon/` | Draws the app icon (`make.sh`), from the cut-out of the owner's face used by Jim Box |
 | `research/tools/` | Probe and decoder scripts. Raw capture logs live here too, on the owner's Mac only |
 | `research/apk/` | Decompiled Sidus Audio app. Git-ignored; regenerate with `jadx -d jadx-out --no-res <apk>` |
 
@@ -141,7 +142,7 @@ pass before handing work back.
   `@ObservationIgnored`, a headless self-check, fail fast on bad saved files with no migration
   shims, no behaviour the owner didn't ask for without saying so.
 - Reliability and plain communication come first: every device has its own log (in the detail view
-  and `~/Library/Application Support/unpleasant-production/Logs/<mac>.log`), and every link state,
+  and `~/Library/Application Support/jim-production/Logs/<mac>.log`), and every link state,
   command, confirmation, warning and uncommanded change goes in it in plain words.
 
 ## Working conventions

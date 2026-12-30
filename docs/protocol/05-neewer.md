@@ -5,8 +5,8 @@ open-source projects (`docs/research/02-neewer-lights.md`, with sources). Nothin
 confirmed on our hardware. When it is, record it in `04-hardware-verification.md` with the log
 file that shows it.
 
-Code: `Unpleasant/Protocol/Neewer.swift` (frames, replies, pacing), `Unpleasant/Bluetooth/LightLinks.swift`
-(links), `Unpleasant/Devices/Lighting.swift` (scenes and fades).
+Code: `JimProduction/Protocol/Neewer.swift` (frames, replies, pacing), `JimProduction/Bluetooth/LightLinks.swift`
+(links), `JimProduction/Devices/Lighting.swift` (scenes and fades).
 
 ## Frames
 
@@ -60,7 +60,7 @@ to the model's range (660 PRO 3200-5600 K, CB120B 2700-6500 K).
 We don't have the lights, so `--fake-lights` adds the production's eight panels as mocks (six
 660 PRO RGB, two CB120B) with Day, Night and Red scenes, in memory only. A mock goes through the
 same `LightSender` as a real light: same pacing, same frames, final value twice, power check.
-Only CoreBluetooth is skipped (`Unpleasant/Devices/MockLights.swift`). The stand-in panel decodes
+Only CoreBluetooth is skipped (`JimProduction/Devices/MockLights.swift`). The stand-in panel decodes
 every frame with `Neewer.command` and shows the result on the light's page, and it warns in the
 light's log about frames closer than the pace, frames its model doesn't take, and frames it can't
 read. The 660 PRO mocks answer the power check; the CB120B mocks don't, because we don't know

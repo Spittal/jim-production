@@ -13,7 +13,7 @@ struct ContentView: View {
         let _ = openFromArguments()
         NavigationStack(path: $path) {
             root
-                .navigationTitle("Unpleasant Production")
+                .navigationTitle("Jim Production")
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .recorder(let id): if let r = fleet.recorder(id) { RecorderDetail(recorder: r).id(id) }

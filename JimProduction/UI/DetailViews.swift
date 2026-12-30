@@ -171,7 +171,7 @@ struct LogPanel: View {
             }
             .frame(height: 280)
             .background(.quinary, in: Theme.cardShape)
-            Text("Every entry is also written to ~/Library/Application Support/unpleasant-production/Logs.")
+            Text("Every entry is also written to ~/Library/Application Support/jim-production/Logs.")
                 .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
         }
     }

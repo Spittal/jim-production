@@ -7,7 +7,7 @@ import sys, collections, json, os
 GAP = 6.0
 # Link names to MAC tails, for the 185-byte status replies, which carry no address: they come
 # on 7FCB, or on FF03 behind "AT+GATT=" while the unit streams (findings 48, 118).
-lib = json.load(open(os.path.expanduser("~/Library/Application Support/unpleasant-production/Devices.json")))
+lib = json.load(open(os.path.expanduser("~/Library/Application Support/jim-production/Devices.json")))
 tail_of = {d["name"].replace(" ", ""): d["mac"][-4:] for d in lib["devices"]}
 for path in sys.argv[1:]:
     times = collections.defaultdict(list)   # tail -> [(t, wall)]

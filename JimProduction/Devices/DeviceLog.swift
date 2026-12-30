@@ -13,7 +13,7 @@ struct LogEntry: Identifiable, Hashable {
 
 /// A device's own log: everything the link did, every command and its outcome, every state change
 /// and warning. Kept in memory for the detail view and appended to
-/// `~/Library/Application Support/unpleasant-production/Logs/<mac>.log`, one file per device.
+/// `~/Library/Application Support/jim-production/Logs/<mac>.log`, one file per device.
 @Observable
 final class DeviceLog {
     private(set) var entries: [LogEntry] = []
@@ -30,7 +30,7 @@ final class DeviceLog {
 
     /// `directory` nil keeps the log in memory only (replays and tests).
     init(mac: String, name: String, directory: URL?) {
-        logger = Logger(subsystem: "unpleasant-production", category: name)
+        logger = Logger(subsystem: "jim-production", category: name)
         guard let directory else {
             file = nil
             return
@@ -44,7 +44,7 @@ final class DeviceLog {
 
     deinit { try? file?.close() }
 
-    static var directory: URL { URL.applicationSupportDirectory.appending(path: "unpleasant-production/Logs") }
+    static var directory: URL { URL.applicationSupportDirectory.appending(path: "jim-production/Logs") }
 
     func add(_ level: LogEntry.Level, _ text: String) {
         let entry = LogEntry(date: dateNow(), level: level, text: text)

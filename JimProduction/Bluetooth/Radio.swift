@@ -11,7 +11,7 @@ final class Radio: NSObject, Transport {
     private static let bigPacket = CBUUID(string: "7FCB")
     private static let services = [CBUUID(string: "FF01"), CBUUID(string: "7FD3")]
 
-    private let queue = DispatchQueue(label: "unpleasant.radio", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "jim-production.radio", qos: .userInitiated)
     private var central: CBCentralManager!
     private weak var fleet: Fleet?
     private var engine: Engine!

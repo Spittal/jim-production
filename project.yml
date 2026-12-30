@@ -1,8 +1,8 @@
-# Source of truth for Unpleasant.xcodeproj. Regenerate with scripts/gen.sh after adding or
+# Source of truth for JimProduction.xcodeproj. Regenerate with scripts/gen.sh after adding or
 # removing files; the generated project is not checked in.
-name: Unpleasant
+name: JimProduction
 options:
-  bundleIdPrefix: net.unpleasant
+  bundleIdPrefix: com.jimproduction
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
@@ -12,45 +12,48 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  Unpleasant:
+  JimProduction:
     type: application
     # macOS only for now; iPad is on the roadmap (docs/README.md). The code compiled for iPadOS on
     # 15 Dec 2026: add iOS back here and set a team to resume.
     supportedDestinations: [macOS]
-    sources: [Unpleasant]
+    sources: [JimProduction]
     info:
-      path: Unpleasant/Info.plist
+      path: JimProduction/Info.plist
       properties:
-        CFBundleDisplayName: Unpleasant Production
+        CFBundleDisplayName: Jim Production
+        CFBundleName: Jim Production
         NSBluetoothAlwaysUsageDescription: Links to the Deity recorders, timecode boxes and lights on set.
         LSApplicationCategoryType: public.app-category.utilities
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.unpleasant.production
-        PRODUCT_NAME: Unpleasant
+        PRODUCT_BUNDLE_IDENTIFIER: com.jimproduction.app
+        PRODUCT_NAME: JimProduction
+        # Drawn by scripts/icon/make.sh.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGN_STYLE: Automatic
         # Sign to run locally.
         CODE_SIGN_IDENTITY: "-"
-  UnpleasantTests:
+  JimProductionTests:
     type: bundle.unit-test
     supportedDestinations: [macOS]
     sources:
-      - path: UnpleasantTests
+      - path: JimProductionTests
         excludes: [Fixtures]
     dependencies:
-      - target: Unpleasant
+      - target: JimProduction
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.unpleasant.production.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.jimproduction.app.tests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Unpleasant.app/Contents/MacOS/Unpleasant
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/JimProduction.app/Contents/MacOS/JimProduction
         BUNDLE_LOADER: $(TEST_HOST)
 schemes:
-  Unpleasant:
+  JimProduction:
     build:
       targets:
-        Unpleasant: all
-        UnpleasantTests: [test]
+        JimProduction: all
+        JimProductionTests: [test]
     test:
-      targets: [UnpleasantTests]
+      targets: [JimProductionTests]

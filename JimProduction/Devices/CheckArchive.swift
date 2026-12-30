@@ -42,7 +42,7 @@ struct SavedCheck: Codable, Identifiable, Equatable {
 }
 
 /// A microphone's last 10 audio checks and opened streams together, newest first, kept in
-/// `~/Library/Application Support/unpleasant-production/Checks/<mac>/`.
+/// `~/Library/Application Support/jim-production/Checks/<mac>/`.
 @Observable
 final class CheckArchive {
     static let keep = 10

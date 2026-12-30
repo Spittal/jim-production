@@ -1,6 +1,6 @@
 # Research summary
 
-Date: 15 Dec 2026. Covers the first research pass for the Mount Unpleasant production control app.
+Date: 15 Dec 2026. Covers the first research pass for the Jim Production app.
 Detail lives in the other files in this folder and in `../protocol/`.
 
 ## The questions, answered

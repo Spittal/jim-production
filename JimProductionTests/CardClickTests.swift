@@ -1,6 +1,6 @@
 import SwiftUI
 import Testing
-@testable import Unpleasant
+@testable import JimProduction
 
 /// The card is a link to the microphone's page. The row for its last audio check, inside it,
 /// must open and close in place without following the link.

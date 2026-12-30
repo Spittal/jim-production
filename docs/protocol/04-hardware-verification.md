@@ -479,7 +479,7 @@ Rerun `soak.sh soak2.log 6 10` for the hour.
 ## Session 15 — 15 Dec 2026, the app's link schedule, and replaying logs through the app
 
 **Setup.** Probe runs on six direct links trying the schedule planned for the app, then the same logs
-replayed through the app's own code (`Unpleasant --check`, `--timeline`). Scripts: `appsched.sh`,
+replayed through the app's own code (`JimProduction --check`, `--timeline`). Scripts: `appsched.sh`,
 `bigrun.sh`. Logs: `relay1.log`, `rl1.log`, `rl2.log`, `demo1.log` (60 s, six links).
 
 | # | Finding | Evidence |
@@ -495,7 +495,7 @@ replayed through the app's own code (`Unpleasant --check`, `--timeline`). Script
 Software, not hardware: Core Audio's IMA ADPCM decoder (`kAudioFormatDVIIntelIMA`) refuses the
 device's 164-byte block (`'fmt?'`) but accepts 256-byte packets. Padding each block to 256 bytes and
 keeping frames 1–320 matches our reference decoder (`adpcm.py`) bit for bit on 50 blocks of
-`soak1_0E0C.log`. The app uses Core Audio; the fixture is in `UnpleasantTests/Fixtures/`.
+`soak1_0E0C.log`. The app uses Core Audio; the fixture is in `JimProductionTests/Fixtures/`.
 
 ## Session 16 — 15 Dec 2026, first live run of the app
 

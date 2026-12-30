@@ -121,7 +121,7 @@ struct BluetoothUnavailable: View {
         let units = "A recorder that is rolling keeps recording to its card, but nothing here can be checked until Bluetooth is back."
         switch problem {
         case .off: return "Turn Bluetooth on to reach the recorders, timecode boxes and lights. " + units
-        case .unauthorized: return "Allow Unpleasant in System Settings › Privacy & Security › Bluetooth. " + units
+        case .unauthorized: return "Allow Jim Production in System Settings › Privacy & Security › Bluetooth. " + units
         case .unsupported: return "This Mac has no Bluetooth Low Energy, which every device here needs."
         }
     }

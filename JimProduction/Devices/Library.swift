@@ -17,7 +17,7 @@ struct DeviceRecord: Codable, Hashable, Identifiable {
     func matches(macTail: [UInt8]) -> Bool { mac.hasSuffix(macTail.hex) }
 }
 
-/// The saved device list: `~/Library/Application Support/unpleasant-production/Devices.json`.
+/// The saved device list: `~/Library/Application Support/jim-production/Devices.json`.
 /// A bad file is reported and left alone, never overwritten or migrated.
 struct Library: Codable {
     /// The Deity network every recorder and timecode box is on. Set by the first one added.
@@ -28,7 +28,7 @@ struct Library: Codable {
     var timecodeReference: String?
 
     static var url: URL {
-        URL.applicationSupportDirectory.appending(path: "unpleasant-production/Devices.json")
+        URL.applicationSupportDirectory.appending(path: "jim-production/Devices.json")
     }
 
     /// nil when there is no file yet.

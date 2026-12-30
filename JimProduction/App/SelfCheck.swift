@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// `Unpleasant --check <repo>`: frames against hardware-confirmed bytes, the decoder against the
+/// `JimProduction --check <repo>`: frames against hardware-confirmed bytes, the decoder against the
 /// fixture, and the health verdict replayed over real capture logs. Exits non-zero on any failure.
 /// `--timeline <log>` prints a replay's verdicts once a second, for writing new checks.
 enum SelfCheck {
@@ -26,7 +26,7 @@ enum SelfCheck {
     static func run(repo: String) -> Int32 {
         let logs = repo + "/research/tools/"
         frames()
-        decoder(repo + "/UnpleasantTests/Fixtures/")
+        decoder(repo + "/JimProductionTests/Fixtures/")
         // Captures stay out of the repository, so a fresh clone hasn't got them.
         var skipped = 0
         for (log, check) in [("fail1.log", cardPullAndBatteryPull), ("demo1.log", streaming)] {

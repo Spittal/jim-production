@@ -363,7 +363,7 @@ struct UnitInfo: Equatable {
     }
 
     var frameRate: FrameRate? { FrameRate(index: fpsIndex, extended: fpsExtended) }
-    var frameRateText: String { Unpleasant.frameRateText(fpsIndex, fpsExtended) }
+    var frameRateText: String { JimProduction.frameRateText(fpsIndex, fpsExtended) }
 
     var batteryTypeText: String { ["Deity", "Alkaline", "Lithium", "NiMH"][safe: batteryType] ?? "type \(batteryType)" }
 }
@@ -438,7 +438,7 @@ struct TimecodeStatus: Equatable {
     }
 
     var frameRate: FrameRate? { FrameRate(index: fpsIndex, extended: fpsExtended) }
-    var frameRateText: String { Unpleasant.frameRateText(fpsIndex, fpsExtended) }
+    var frameRateText: String { JimProduction.frameRateText(fpsIndex, fpsExtended) }
 
     var userBitsText: String { userBits.map { String(format: "%02X", $0) }.joined(separator: ":") }
 }

@@ -1,4 +1,4 @@
-// BLEProbe: research tool for the Mount Unpleasant production app.
+// BLEProbe: research tool for the Jim Production app.
 //
 //   scan <seconds> [all]
 //       Passive scan. Logs Deity "Vega" adverts (manufacturer data F6 03 / 11 02) and Neewer lights.

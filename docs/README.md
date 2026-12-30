@@ -1,4 +1,4 @@
-# Mount Unpleasant production control — documentation
+# Jim Production — documentation
 
 An app to run the set for the Mount Unpleasant Blood on the Clocktower channel from one Mac (and
 ideally an iPad): 14 Deity PR-2 recorders, 4 Deity TC-1 timecode boxes, 8 Neewer lights
@@ -421,7 +421,7 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
   - The waveform is smoothed, bridges losses up to 0.2 s, and shows a grey ripple until the first
     audio (owner's request; decoration, never in the colour used for sound).
   - Audio checks go round the microphones, one a minute; the last 10 of each are kept with their
-    sound in `~/Library/Application Support/unpleasant-production/Checks/<mac>/`.
+    sound in `~/Library/Application Support/jim-production/Checks/<mac>/`.
   - Opening a microphone's page starts its stream, without sound until Listen, and the round waits.
     What it brought (first 10 minutes) joins that microphone's audio checks when the page closes.
 - Session 23: Set All Clocks on the real units, through the mesh: all 14 right, MIC 14 included (176).
@@ -456,7 +456,7 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
   A stream that has just ended still holds it for up to 10 s (162, 168). Worked on hardware in session 24 (186).
 - Session 24: the communication code rewritten (owner: reliable services per device, mesh only, no
   backwards compatibility).
-  - **One command engine** (`Unpleasant/Engine/`), used by `PR2Service` and `TC1Service`. A command says what to send
+  - **One command engine** (`JimProduction/Engine/`), used by `PR2Service` and `TC1Service`. A command says what to send
     and what proves it was done; the engine retries through another entry unit, then the unit's own link, and
     always ends in one result: confirmed, refused, not sent and why, or unconfirmed. `Radio.swift` is now
     only the adapter to CoreBluetooth (282 lines, was 1,336). Lights untouched.
@@ -499,6 +499,11 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
 - First commit, on `main`, to the public repository `Spittal/jim-production`. Raw captures, the decompiled app and
   Deity's manuals stay on the owner's Mac (owner). Logs named in these documents are therefore not in it.
 - The self-check says SKIPPED for a replay whose capture isn't there.
+- The app is now Jim Production throughout (owner): `JimProduction` in code, bundle id `com.jimproduction.app`, saved data in
+  `~/Library/Application Support/jim-production/` (moved over, with the settings). macOS asks for Bluetooth permission
+  again on the first launch. Not opened on the devices under the new name yet.
+- App icon: a microphone whose head is the owner's, as on Jim Box, in Liquid Glass
+  (`scripts/icon/make.sh`). Icon Composer layers, so macOS draws the light, dark, clear and tinted looks.
 
 ## Next steps
 

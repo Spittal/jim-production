@@ -3,7 +3,7 @@
 State and elapsed of each status, timecode drift against ATEM, battery. Elapsed uses our clock at arrival."""
 import sys,json,os,statistics as st
 f,start,secs=sys.argv[1],sys.argv[2],float(sys.argv[3])
-names={d['mac'][-6:]:d['name'] for d in json.load(open(os.path.expanduser('~/Library/Application Support/unpleasant-production/Devices.json')))['devices']}
+names={d['mac'][-6:]:d['name'] for d in json.load(open(os.path.expanduser('~/Library/Application Support/jim-production/Devices.json')))['devices']}
 up0=None; S={}; B={}; bat={}
 def bits(v,s,n): return v>>s&((1<<n)-1)
 for l in open(f):

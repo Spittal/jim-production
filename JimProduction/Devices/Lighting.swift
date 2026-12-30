@@ -159,13 +159,13 @@ struct LightScene: Codable, Hashable, Identifiable {
     var lights: [String: LightState]
 }
 
-/// The saved scenes: `~/Library/Application Support/unpleasant-production/Scenes.json`.
+/// The saved scenes: `~/Library/Application Support/jim-production/Scenes.json`.
 /// A bad file is reported and left alone, never overwritten or migrated.
 struct SceneFile: Codable {
     var scenes: [LightScene]
 
     static var url: URL {
-        URL.applicationSupportDirectory.appending(path: "unpleasant-production/Scenes.json")
+        URL.applicationSupportDirectory.appending(path: "jim-production/Scenes.json")
     }
 
     /// nil when there is no file yet.
