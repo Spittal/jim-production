@@ -330,10 +330,10 @@ struct LightCard: View {
                         .font(Theme.labelFont).foregroundStyle(Theme.textDim)
                     if let s = light.state {
                         HStack(spacing: 10) {
-                            LightSwatch(state: s, size: 28)
+                            LightSwatch(state: s, size: 28).opacity(light.ready ? 1 : 0.4)
                             Text(s.on ? "\(s.brightness)%" : "Off")
                                 .font(.system(size: 26, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(s.on ? Theme.text : Theme.textDim)
+                                .foregroundStyle(s.on && light.ready ? Theme.text : Theme.textDim)
                             Spacer()
                         }
                         HStack(spacing: 14) {
@@ -370,6 +370,8 @@ struct LightCard: View {
 
     private func footnote(_ s: LightState) -> String {
         if fleet.identifying.contains(light.id) { return "Flashing so it can be found…" }
+        // Not what the light shows now: it may be off, or back from a power cut at its own setting.
+        if !light.ready { return "Not linked. It will be set to this when it links" }
         if light.delivered != s { return "Sending…" }
         if light.simulated { return "Mock panel shows \(light.mockShows?.text ?? "nothing yet")" }
         return "Sent by this app; the light can't report brightness or colour"
@@ -377,7 +379,7 @@ struct LightCard: View {
 
     private var unsetText: String {
         if light.model == nil { return "Model not recognised, so it isn't sent commands" }
-        if light.link.isLinked { return "Not set since it linked: pick a scene or set it here" }
+        if light.ready { return "Never set here: pick a scene or set it on its page" }
         return "Not linked"
     }
 }

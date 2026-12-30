@@ -602,11 +602,22 @@ private final class LightTransport: Transport {
 
     private let day = LightState(on: true, brightness: 80, colour: .white(kelvin: 5600, gm: 0))
 
-    @Test func notLinkedIsNotSent() {
+    @Test func aSceneForAnUnlinkedLightIsSentWhenItLinks() {
         let (f, t, l) = fleet()
         f.apply(LightScene(name: "Day", fade: 0, lights: [l.id: day]))
         #expect(t.sent.isEmpty)
-        #expect(l.state == nil)
+        #expect(l.state == day)
+        // Connected but not ready for commands yet.
+        f.linkChanged(l.id, .discovering, note: nil)
+        #expect(t.sent.isEmpty)
+        f.linkChanged(l.id, .polling, note: nil)
+        #expect(t.sent.count == 1 && t.sent[0].1 == day)
+    }
+
+    @Test func aLightNeverSetIsLeftAloneWhenItLinks() {
+        let (f, t, l) = fleet()
+        f.linkChanged(l.id, .polling, note: nil)
+        #expect(t.sent.isEmpty && l.state == nil)
     }
 
     @Test func unknownModelIsNotSent() {
@@ -624,13 +635,71 @@ private final class LightTransport: Transport {
         #expect(l.state == day)
     }
 
-    @Test func linkLossForgetsTheState() {
-        let (f, _, l) = fleet()
+    @Test func aLostLinkKeepsTheSettingAndSendsItAgain() {
+        let (f, t, l) = fleet()
         f.linkChanged(l.id, .polling, note: nil)
         f.set(l, to: day)
         f.lightDelivered(l.id, day)
+        f.lightReported(l.id, on: true, at: 0)
         f.linkChanged(l.id, .connecting(attempt: 2), note: nil)
-        #expect(l.state == nil && l.delivered == nil)
+        // Kept, but no longer known to be what the light shows.
+        #expect(l.state == day && l.delivered == nil && l.reportedOn == nil)
+        f.linkChanged(l.id, .discovering, note: nil)
+        f.linkChanged(l.id, .polling, note: nil)
+        #expect(t.sent.map(\.1) == [day, day])
+    }
+
+    @Test func aLightLostMidFadeComesBackAtTheScene() {
+        let (f, t, l) = fleet()
+        let night = LightState.white(20, 3200)
+        f.linkChanged(l.id, .polling, note: nil)
+        f.set(l, to: day)
+        f.apply(LightScene(name: "Night", fade: 5, lights: [l.id: night]))
+        f.linkChanged(l.id, .connecting(attempt: 2), note: nil)
+        #expect(l.state == night && f.fade?.from.isEmpty == true)
+        f.linkChanged(l.id, .polling, note: nil)
+        #expect(t.sent.last?.1 == night)
+    }
+
+    @Test func allOffReachesALightThatIsNotLinked() {
+        let (f, t, l) = fleet()
+        f.restore(LightFile(settings: [l.id: day]))
+        f.allLightsOff()
+        #expect(t.sent.isEmpty && l.state?.on == false && l.state?.brightness == 80)
+        f.linkChanged(l.id, .polling, note: nil)
+        #expect(t.sent.count == 1 && t.sent[0].1.on == false)
+        f.allLightsOn()
+        #expect(t.sent.last?.1 == day)
+    }
+
+    @Test func settingsAreSavedWithAFadesTargetAndBadFilesFail() throws {
+        let (f, _, l) = fleet()
+        let night = LightState.white(20, 3200)
+        f.linkChanged(l.id, .polling, note: nil)
+        f.set(l, to: day)
+        f.apply(LightScene(name: "Night", fade: 5, lights: [l.id: night]))
+        // Part way through a fade, what is saved is where it is going.
+        #expect(f.lightSettings == [l.id: night])
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let url = dir.appending(path: "Lights.json")
+        f.lightsURL = url
+        f.saveLightSettings()
+        #expect(try LightFile.load(from: url)?.settings == [l.id: night])
+        // A new launch: the file gives each light its setting before it links.
+        let (g, t, m) = fleet()
+        g.restore(try #require(try LightFile.load(from: url)))
+        g.linkChanged(m.id, .polling, note: nil)
+        #expect(t.sent.map(\.1) == [night])
+        try Data("{".utf8).write(to: url)
+        #expect(throws: (any Error).self) { try LightFile.load(from: url) }
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    @Test func aRemovedLightIsNoLongerSaved() {
+        let (f, _, l) = fleet()
+        f.restore(LightFile(settings: [l.id: day]))
+        f.remove(l.id)
+        #expect(f.lightSettings.isEmpty)
     }
 
     @Test func removingALightTakesItOutOfScenes() {
@@ -1008,17 +1077,45 @@ private final class LightTransport: Transport {
         #expect(cb.log.entries.contains { $0.text.hasPrefix("Doesn't answer the power check") })
     }
 
-    @Test func aDroppedLinkForgetsAndComesBack() {
+    @Test func aDroppedLinkKeepsTheSettingAndComesBack() {
         let (fleet, clock) = rig()
         run(fleet, clock, 3)
         let l = fleet.lights[0]
+        let day = l.state
         fleet.mockLights?.dropLink(l.id)
-        #expect(l.state == nil && !l.controllable)
-        run(fleet, clock, MockLights.reconnectAfter + 0.2)
-        #expect(l.controllable && l.state == nil)
-        // The panel kept what it showed; the next scene cuts to its setting.
-        fleet.apply(fleet.scenes[1])
-        #expect(l.state == fleet.scenes[1].lights[l.id])
+        #expect(l.state == day && l.delivered == nil && !l.controllable)
+        run(fleet, clock, MockLights.reconnectAfter + 3)
+        #expect(l.controllable && l.delivered == day && l.mockShows == day)
+        #expect(warnings(fleet).isEmpty, "\(warnings(fleet))")
+    }
+
+    @Test func aLightThatLostPowerIsSetAgain() {
+        let (fleet, clock) = rig()
+        run(fleet, clock, 3)
+        for l in [fleet.lights[0], fleet.lights[7]] {
+            let day = l.state
+            fleet.mockLights?.dropLink(l.id, powerCut: true)
+            // Back at its own setting, which isn't ours.
+            #expect(l.mockShows != day)
+            // A scene chosen while it is away is where it comes back to.
+            let night = fleet.scenes[1]
+            fleet.apply(night)
+            run(fleet, clock, max(night.fade, MockLights.reconnectAfter) + 3)
+            #expect(l.mockShows == night.lights[l.id], "\(l.name)")
+            #expect(fleet.activeScene?.name == "Night")
+            var start = fleet.scenes[0]
+            start.fade = 0
+            fleet.apply(start)
+            run(fleet, clock, 3)
+        }
+        #expect(warnings(fleet).isEmpty, "\(warnings(fleet))")
+    }
+
+    @Test func mockLightsAreNotSaved() {
+        let (fleet, clock) = rig()
+        run(fleet, clock, 3)
+        #expect(fleet.lights.allSatisfy { $0.state != nil })
+        #expect(fleet.lightSettings.isEmpty)
     }
 
     @Test func allOffThenOnRestores() {

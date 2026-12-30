@@ -89,6 +89,11 @@ final class Fleet: EngineListener {
     var scenesError: String?
     /// nil keeps scenes in memory: replays, tests, and `--fake-lights` (its scenes are for the fakes).
     @ObservationIgnored var scenesURL: URL?
+    /// Set when Lights.json could not be read. The lights' settings aren't saved until it is fixed.
+    var lightsError: String?
+    /// nil keeps the lights' settings in memory (replays, tests).
+    @ObservationIgnored var lightsURL: URL?
+    @ObservationIgnored var lightsSaveQueued = false
     /// The scene change in progress.
     var fade: SceneFade?
     @ObservationIgnored var fadeTimer: Timer?
@@ -192,6 +197,13 @@ final class Fleet: EngineListener {
             fleet.scenesError = "Can't read \(SceneFile.url.path): \(error.localizedDescription). Fix or remove it; scenes won't be saved until then."
             fleet.log.alarm(fleet.scenesError!)
         }
+        do {
+            if let file = try LightFile.load() { fleet.restore(file) }
+            fleet.lightsURL = LightFile.url
+        } catch {
+            fleet.lightsError = "Can't read \(LightFile.url.path): \(error.localizedDescription). Fix or remove it; what the lights were set to last time isn't known, and their settings won't be saved until then."
+            fleet.log.alarm(fleet.lightsError!)
+        }
         return fleet
     }
 
@@ -288,6 +300,7 @@ final class Fleet: EngineListener {
         closePage(id)
         log.info("Removed \(record.name) (\(id))")
         librarySaved()
+        if record.kind == .light { lightSettingsChanged() }
     }
 
     /// An added unit seen advertising as on no network in the last 30 s: just added, or reset.

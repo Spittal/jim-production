@@ -31,8 +31,17 @@ to the model's range (660 PRO 3200-5600 K, CB120B 2700-6500 K).
 - **Link.** Found by name in adverts. Known by CoreBluetooth's identifier, because the adverts
   carry no MAC. Connected from the advert or, after the first time, straight from the identifier.
   Service `69400001-…`, commands written without response to `69400002-…`, replies on `69400003-…`.
+- **Held links.** One connection per light, kept for as long as the light is added, and remade
+  whenever it is lost. Every well-used Neewer project does this (`research/02-neewer-lights.md`):
+  a light takes commands only over its own connection, and connecting takes seconds.
+  `Engine/LightLinks.swift` decides; `Radio` is its adapter to CoreBluetooth (`LightWire`), so the
+  links are tested against fake lights that lose power, go deaf and fail to connect
+  (`LightLinkTests.swift`).
 - **Dead links.** Links can go half-dead with no disconnect (NeewerLite). The app reads the signal
   strength every 20 s. Three unanswered reads in a row (12 s each) drop the link and reconnect.
+- **Quit.** Every light's link is closed before the app quits, and connects still waiting are given
+  up. Some Neewer lights are reported to refuse new connections until power-cycled when a link dies
+  without being closed (bleewerlite-esphome's notes; not seen on ours).
 - **Pacing** (`LightSender`). At most one frame per light every 0.2 s (5 a second), and only when
   CoreBluetooth says it can take one. Only the newest wanted state is sent, and repeats are
   skipped. Switching on sends: white level, power on, white level again (in case standby ignored
@@ -41,18 +50,23 @@ to the model's range (660 PRO 3200-5600 K, CB120B 2700-6500 K).
 - **Fades.** The app works out each light's level every 0.1 s; the sender passes on the newest at
   its own pace.
 - **State.** Neewer lights can't report brightness or temperature. The card shows what was sent,
-  "Sending…" until the final frame has gone, and the power the light itself reports. Nothing is
-  sent on connect. After a link drop the app forgets what the light was set to, because it may
-  have been power-cycled. A scene sent to a light in that state cuts straight to the scene rather
-  than guessing where a fade would start.
+  "Sending…" until the final frame has gone, and the power the light itself reports.
+- **Saved settings** (owner, 30 Dec 2026). What each light was last set to is kept in
+  `~/Library/Application Support/jim-production/Lights.json` and sent again every time the light
+  becomes ready: at launch, after a lost link, after it has lost power. The light can't say what
+  it is showing, so the app can't check whether it differs; it always sends. A light never set
+  here is sent only the power check. While a light isn't linked its card shows the setting dimmed,
+  with "It will be set to this when it links". A scene, All On or All Off chosen meanwhile becomes
+  its setting and is sent when it links; a light lost part way through a fade comes back at the
+  scene's setting. Part way through a fade, what is saved is where the fade is going.
 - Every link change, every final value sent and every power report goes in the light's log.
 
 - **Kinds of light.** A light is white (temperature, plus tint on the CB120B), colour (hue and
   saturation, 660 PRO) or an effect (660 PRO). The app refuses colour and effects for a CB120B.
   Fades blend temperature, tint, hue (the short way round the wheel) and saturation; between two
   kinds the kind changes at the start and only brightness fades. Effects can't be faded.
-- **All Lights On / Off, Identify.** All Off puts every linked light in standby and keeps its
-  setting; All On brings back the setting (lights never set since they linked are left alone).
+- **All Lights On / Off, Identify.** All Off puts every light in standby and keeps its setting;
+  All On brings back the setting (lights never set here are left alone).
   Identify flashes one light three times, 0.8 s apart, then sends its setting again.
 
 ## Mock lights (`--fake-lights`)
@@ -64,7 +78,8 @@ Only CoreBluetooth is skipped (`JimProduction/Devices/MockLights.swift`). The st
 every frame with `Neewer.command` and shows the result on the light's page, and it warns in the
 light's log about frames closer than the pace, frames its model doesn't take, and frames it can't
 read. The 660 PRO mocks answer the power check; the CB120B mocks don't, because we don't know
-whether the real ones do. Drop Link on a mock's page tests a lost link (it reconnects after 2 s).
+whether the real ones do. Drop Link on a mock's page tests a lost link, and Cut Power a light that
+lost power and came back at its own setting; either way it reconnects after 2 s and is set again.
 The mocks check our side of the protocol only: they can't tell us what a real panel does.
 
 ## First test with the lights (one light first, owner present)
@@ -79,6 +94,9 @@ The mocks check our side of the protocol only: they can't tell us what a real pa
 6. Repeat 1-5 with a CB120B. Note whether it answers the power query.
 7. Two lights fading together, then all eight. Only then try a faster rate.
 8. Leave them linked for an hour and check the logs for drops and reconnects.
+9. Switch one off at its own power switch, change its brightness on its knob, and switch it on:
+   it should link and go back to its setting within a few seconds. Note what it shows first.
+10. Quit the app with all linked, open it again: all should link and take their settings.
 
 Questions to settle: do the lights advertise their service UUID; does a white-level frame wake a
 light from standby; the highest safe rate for eight panels with the Deity links running.

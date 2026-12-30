@@ -3,13 +3,16 @@ import Foundation
 import os
 
 /// CoreBluetooth, and nothing else: finds peripherals, connects, writes, and hands what arrives to the
-/// `Engine`, which decides everything about Deity units. Neewer lights are handed to `LightLinks`.
+/// `Engine`, which decides everything about Deity units, and to `LightLinks`, which does for Neewer lights.
 /// Runs on its own queue; what the engine reports goes to the fleet on the main thread, in order.
 final class Radio: NSObject, Transport {
     private static let deityWrite = CBUUID(string: "FF02")
     private static let deityNotify = CBUUID(string: "FF03")
     private static let bigPacket = CBUUID(string: "7FCB")
     private static let services = [CBUUID(string: "FF01"), CBUUID(string: "7FD3")]
+    private static let neewerService = CBUUID(string: Neewer.service)
+    private static let neewerWrite = CBUUID(string: Neewer.writeCharacteristic)
+    private static let neewerNotify = CBUUID(string: Neewer.notifyCharacteristic)
 
     private let queue = DispatchQueue(label: "jim-production.radio", qos: .userInitiated)
     private var central: CBCentralManager!
@@ -29,6 +32,9 @@ final class Radio: NSObject, Transport {
     private var listening: Set<String> = []
     private var chars: [String: [CBUUID: CBCharacteristic]] = [:]
     private var notReadySince: [String: Double] = [:]
+    /// Lights by CoreBluetooth's identifier, and each one's command characteristic once found.
+    private var lightPeripherals: [String: CBPeripheral] = [:]
+    private var lightWrite: [String: CBCharacteristic] = [:]
     private var lastAdvertPost: [String: Double] = [:]
     /// The Mac's own identifier for each unit, kept between launches, so a unit can be connected to
     /// without waiting to hear its advert. ATEM's was heard twice in three minutes, and a sync to it
@@ -44,8 +50,7 @@ final class Radio: NSObject, Transport {
         }
         engine.onPhase = { [weak self] mac, text in self?.trace("L", mac, text) }
         central = CBCentralManager(delegate: self, queue: queue)
-        lights = LightLinks(queue: queue, central: { [unowned self] in central }, now: { ProcessInfo.processInfo.systemUptime },
-                            toFleet: { [weak self] work in self?.toFleet(work) })
+        lights = LightLinks(wire: self, now: { ProcessInfo.processInfo.systemUptime }) { [weak self] work in self?.toFleet(work) }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now() + 0.5, repeating: Engine.tickEvery)
         t.setEventHandler { [weak self] in
@@ -76,7 +81,23 @@ final class Radio: NSObject, Transport {
     func readBoxes(for seconds: Double) { queue.async { [self] in engine.readBoxes(for: seconds) } }
     func setAudio(_ mac: String?) { queue.async { [self] in engine.setAudio(mac) } }
     func setLight(_ id: String, to state: LightState) { queue.async { [self] in lights.set(id, to: state) } }
-    func close(then done: @escaping () -> Void) { queue.async { [self] in engine.close(then: done) } }
+
+    /// The lights' links are let go at once; the engine takes a second or more over the units'. `done`
+    /// waits for both, the lights for at most 2 s more.
+    func close(then done: @escaping () -> Void) {
+        queue.async { [self] in
+            lights.close()
+            engine.close { [self] in queue.async { [self] in whenLightsClosed(by: now() + 2, done) } }
+        }
+    }
+
+    private func whenLightsClosed(by limit: Double, _ done: @escaping () -> Void) {
+        if lights.linkCount == 0 || now() > limit {
+            DispatchQueue.main.async(execute: done)
+        } else {
+            queue.asyncAfter(deadline: .now() + 0.05) { [self] in whenLightsClosed(by: limit, done) }
+        }
+    }
 
     func update(network: NetworkID?, devices: [DeviceRecord]) {
         queue.async { [self] in
@@ -130,12 +151,17 @@ extension Radio: Wire {
     /// of that, send anyway. Nor does it go out until the link takes packets that long.
     func ready(_ mac: String, for packet: Vega.Packet) -> Bool {
         guard let p = peripherals[mac], p.maximumWriteValueLength(for: .withoutResponse) >= packet.data.count else { return false }
+        return canWrite(p, mac)
+    }
+
+    /// `key` is the unit's MAC or the light's identifier.
+    private func canWrite(_ p: CBPeripheral, _ key: String) -> Bool {
         if p.canSendWriteWithoutResponse {
-            notReadySince[mac] = nil
+            notReadySince[key] = nil
             return true
         }
-        guard let since = notReadySince[mac] else {
-            notReadySince[mac] = now()
+        guard let since = notReadySince[key] else {
+            notReadySince[key] = now()
             return false
         }
         return now() - since > 1
@@ -155,6 +181,41 @@ extension Radio: Wire {
             central.stopScan()
         }
     }
+}
+
+// MARK: - What the lights' links ask
+
+extension Radio: LightWire {
+    func knownLights(_ ids: [String]) -> [String] {
+        for p in central.retrievePeripherals(withIdentifiers: ids.compactMap(UUID.init)) { lightPeripherals[p.identifier.uuidString] = p }
+        return ids.filter { lightPeripherals[$0] != nil }
+    }
+
+    func connectLight(_ id: String) {
+        guard let p = lightPeripherals[id] else { return }
+        p.delegate = self
+        central.connect(p)
+    }
+
+    func disconnectLight(_ id: String) {
+        guard let p = lightPeripherals[id] else { return }
+        central.cancelPeripheralConnection(p)
+    }
+
+    func discoverLight(_ id: String) { lightPeripherals[id]?.discoverServices([Self.neewerService]) }
+
+    /// As for a unit: wait while the system's queue is full, and after a second of that send anyway.
+    func lightReady(_ id: String) -> Bool {
+        guard let p = lightPeripherals[id], lightWrite[id] != nil else { return false }
+        return canWrite(p, id)
+    }
+
+    func writeLight(_ frame: [UInt8], to id: String) {
+        guard let p = lightPeripherals[id], let ch = lightWrite[id] else { return }
+        p.writeValue(Data(frame), for: ch, type: .withoutResponse)
+    }
+
+    func readLightSignal(_ id: String) { lightPeripherals[id]?.readRSSI() }
 }
 
 // MARK: - What CoreBluetooth reports
@@ -200,7 +261,8 @@ extension Radio: CBCentralManagerDelegate {
             engine.advertised(a)
             found = Discovered(id: a.mac, kind: a.product.kind, name: a.name, advert: a, rssi: rssi.intValue, seenAt: t)
         } else if NeewerAdvert.isLight(name: name) {
-            lights.advertised(p)
+            lightPeripherals[p.identifier.uuidString] = p
+            lights.advertised(p.identifier.uuidString)
             found = Discovered(id: p.identifier.uuidString, kind: .light, name: name, advert: nil, rssi: rssi.intValue, seenAt: t)
         } else {
             return
@@ -212,9 +274,10 @@ extension Radio: CBCentralManagerDelegate {
     }
 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
-        if lights.owns(p) {
-            p.delegate = self
-            lights.didConnect(p)
+        let id = p.identifier.uuidString
+        if lights.owns(id) {
+            lightWrite[id] = nil
+            lights.connected(id)
             return
         }
         guard let mac = macs[p.identifier] else { c.cancelPeripheralConnection(p); return }
@@ -225,7 +288,13 @@ extension Radio: CBCentralManagerDelegate {
     }
 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
-        if lights.owns(p) { lights.didDisconnect(p, error: error); return }
+        let id = p.identifier.uuidString
+        if lights.owns(id) {
+            lightWrite[id] = nil
+            notReadySince[id] = nil
+            lights.disconnected(id, why: error?.localizedDescription)
+            return
+        }
         guard let mac = macs[p.identifier] else { return }
         chars[mac] = nil
         trace("L", mac, "disconnected\(error.map { ": " + $0.localizedDescription } ?? "")")
@@ -233,7 +302,7 @@ extension Radio: CBCentralManagerDelegate {
     }
 
     func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
-        if lights.owns(p) { lights.didFailToConnect(p, error: error); return }
+        if lights.owns(p.identifier.uuidString) { lights.connectFailed(p.identifier.uuidString, why: error?.localizedDescription); return }
         guard let mac = macs[p.identifier] else { return }
         trace("L", mac, "connect failed\(error.map { ": " + $0.localizedDescription } ?? "")")
         queue.asyncAfter(deadline: .now() + 2) { [self] in engine.connectFailed(mac, why: error?.localizedDescription) }
@@ -242,12 +311,29 @@ extension Radio: CBCentralManagerDelegate {
 
 extension Radio: CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
-        if lights.owns(p) { lights.didDiscoverServices(p); return }
+        let id = p.identifier.uuidString
+        if lights.owns(id) {
+            let services = p.services ?? []
+            if let s = services.first(where: { $0.uuid == Self.neewerService }) {
+                p.discoverCharacteristics([Self.neewerWrite, Self.neewerNotify], for: s)
+            } else {
+                lights.discovered(id, .noService(found: services.map(\.uuid.uuidString)))
+            }
+            return
+        }
         for s in p.services ?? [] { p.discoverCharacteristics(nil, for: s) }
     }
 
     func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
-        if lights.owns(p) { lights.didDiscoverCharacteristics(p, s); return }
+        let id = p.identifier.uuidString
+        if lights.owns(id) {
+            for ch in s.characteristics ?? [] {
+                if ch.uuid == Self.neewerWrite { lightWrite[id] = ch }
+                if ch.uuid == Self.neewerNotify { p.setNotifyValue(true, for: ch) }
+            }
+            lights.discovered(id, lightWrite[id] != nil ? .ready : .noCommand)
+            return
+        }
         guard let mac = macs[p.identifier] else { return }
         for ch in s.characteristics ?? [] {
             chars[mac, default: [:]][ch.uuid] = ch
@@ -257,11 +343,12 @@ extension Radio: CBPeripheralDelegate {
     }
 
     func peripheral(_ p: CBPeripheral, didReadRSSI rssi: NSNumber, error: Error?) {
-        if lights.owns(p) { lights.didReadRSSI(p, rssi, error: error) }
+        let id = p.identifier.uuidString
+        if lights.owns(id) { lights.signal(id, rssi: error == nil ? rssi.intValue : nil) }
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor ch: CBCharacteristic, error: Error?) {
-        guard !lights.owns(p), let mac = macs[p.identifier] else { return }
+        guard !lights.owns(p.identifier.uuidString), let mac = macs[p.identifier] else { return }
         if ch.isNotifying { engine.hears(mac, big: ch.uuid == Self.bigPacket) }
         if let error { toFleet { $0.note(mac, .warning, "Couldn't subscribe to \(ch.uuid): \(error.localizedDescription)") } }
     }
@@ -269,7 +356,7 @@ extension Radio: CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didUpdateValueFor ch: CBCharacteristic, error: Error?) {
         guard let value = ch.value else { return }
         let bytes = [UInt8](value)
-        if lights.owns(p) { lights.didUpdateValue(p, bytes); return }
+        if lights.owns(p.identifier.uuidString) { lights.received(p.identifier.uuidString, bytes); return }
         guard let mac = macs[p.identifier] else { return }
         if tracer != nil {
             if bytes.count >= 170, bytes[0] == 0x88, bytes[1] == 0x88 {

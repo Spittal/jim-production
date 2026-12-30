@@ -45,7 +45,7 @@ pass before handing work back.
 |---|---|
 | `docs/research/` | Findings from web research, with sources |
 | `docs/protocol/` | Device protocol references. `04-hardware-verification.md` is the source of truth |
-| `JimProduction/` | The app: `Protocol/` (frames and parsers), `Audio/`, `Devices/` (model, health, logs), `Engine/` (commands, links, reads and the PR-2 and TC-1 services; no CoreBluetooth in it), `Bluetooth/` (the adapter to CoreBluetooth, and the lights), `Replay/`, `UI/`, `App/` (entry, self-check) |
+| `JimProduction/` | The app: `Protocol/` (frames and parsers), `Audio/`, `Devices/` (model, health, logs), `Engine/` (commands, links, reads, the PR-2 and TC-1 services and the lights' links; no CoreBluetooth in it), `Bluetooth/` (the adapter to CoreBluetooth), `Replay/`, `UI/`, `App/` (entry, self-check) |
 | `JimProductionTests/` | Swift Testing unit tests and fixtures |
 | `scripts/icon/` | Draws the app icon (`make.sh`), from the cut-out of the owner's face used by Jim Box |
 | `research/tools/` | Probe and decoder scripts. Raw capture logs live here too, on the owner's Mac only |

@@ -336,10 +336,12 @@ struct LightDetail: View {
                         }
                         Button("Drop Link") { fleet.mockLights?.dropLink(light.id) }
                             .disabled(!light.link.isLinked)
+                        Button("Cut Power") { fleet.mockLights?.dropLink(light.id, powerCut: true) }
+                            .disabled(!light.link.isLinked)
                     } header: {
                         Text("Mock Panel")
                     } footer: {
-                        Text("Not a real light. What the app sends goes through the same pacing and frames as a real one, and this stand-in reads the frames back and shows the result. Drop Link tests what happens when a light's link is lost; it reconnects after \(Int(MockLights.reconnectAfter)) s.")
+                        Text("Not a real light. What the app sends goes through the same pacing and frames as a real one, and this stand-in reads the frames back and shows the result. Drop Link loses the light's link. Cut Power also puts the panel back to its own setting, as a real one that lost power would be. Either way it reconnects after \(Int(MockLights.reconnectAfter)) s and the app sets it again.")
                     }
                 }
             }),

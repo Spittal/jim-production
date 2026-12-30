@@ -52,6 +52,38 @@ There is no read-back of brightness, CCT or HSI. The app must hold the state its
   - After a power cycle a stale connection can look alive. Drop it and reconnect.
   - Weak signal (around -76 to -82 dBm) caused drops every few minutes; -65 dBm ran for hours.
 
+### How other projects connect (GitHub survey, 30 Dec 2026)
+
+Read from each project's pages, issues and code. None of it is tested on our lights.
+
+| Project | Stars | State | Our models | Connection |
+|---|---|---|---|---|
+| keefo/NeewerLite (Mac, Swift) | 170 | Active, 26 releases | 660 PRO listed; CB120B verified on a real unit (PR #115) | One held link per light; reconnects on drop; signal read every 20 s, 12 s timeout, 3 misses |
+| taburineagle/NeewerLite-Python | 96 | Stale since 2023 | 660 PRO "fully tested" | Held links |
+| mplogas/bleewerlite-esphome (ESP32) | 19 | Active | Not tested on ours | Held links, about 3 lights per board, 50 ms between writes |
+| litui/esphome-components (ESP32) | 16 | Quiet | RGB660 | Held links |
+| DanielBaulig/neewer-controller (ESP32) | 10 | Quiet | 660 PRO tested, no CB120B | One board per light, driven over Wi-Fi |
+| darinlarimore/neewer-ble-homeassistant | 7 | Very active | 660 PRO untested | Link kept 10 minutes after a command; a reconnect is "about 3 seconds" |
+
+- Nobody uses mesh, relay or connect-per-command. A light linked over Bluetooth does not pass
+  commands on to others (verygeeky/neewer-hardware). Our models have no DMX input.
+- Holding the link is what makes a command instant: NeewerLite-Python issue #13 went from a long
+  delay to "instantaneous" when it stopped connecting per command.
+- After a light's power cycle a link can come back in 2-5 s and still ignore commands until the
+  connection is rebuilt (NeewerLite-Python issue #56).
+- Some lights are reported to refuse new connections until power-cycled when a link dies without a
+  proper disconnect (bleewerlite-esphome, "Limitations").
+- Pace varies widely: NeewerLite's 15 ms latest-wins debounce, 50 ms (bleewerlite), 120 ms
+  (a Homebridge plugin confirmed on a 660 PRO), 30 steps a second for 660 PRO fades (an OBS bridge).
+  Against that, the RGB660 author warns the lights lock up when sent too much. Ours stays at 5 a
+  second until tested on a panel.
+- Several projects send the saved state again after a reconnect. NeewerLite does not.
+- Nobody documents more than two or three lights at once.
+- Art-Net and sACN bridges exist (Fohdeesha/Neewer-Bridge, 2 stars; amattas/neewer-sacn, 1 star):
+  too little used to rely on.
+- Growing past what one Mac holds (15 links ran clean, finding 135; the mics use 5): ESP32 boards
+  holding about 3 lights each, driven over the network.
+
 ### CB120B (x2)
 
 - Advertises as `NW-20230112&<serial>`.

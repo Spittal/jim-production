@@ -117,13 +117,14 @@ final class Driver {
         radio.update(network: d.fleet.library.network, devices: d.fleet.library.devices)
         Driver.beforeQuit = { [weak radio, weak fleet = d.fleet] done in
             fleet?.keepLiveAudio()
+            fleet?.saveLightSettings()
             if let radio { radio.close(then: done) } else { done() }
         }
         // Ctrl-C or a kill from the terminal closes the links too, as Quit does.
         for sig in [SIGINT, SIGTERM] {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            source.setEventHandler { [fleet = d.fleet] in fleet.keepLiveAudio(); radio.close { exit(0) } }
+            source.setEventHandler { [fleet = d.fleet] in fleet.keepLiveAudio(); fleet.saveLightSettings(); radio.close { exit(0) } }
             source.resume()
             d.signals.append(source)
         }

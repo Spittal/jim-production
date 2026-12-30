@@ -182,6 +182,31 @@ struct SceneFile: Codable {
     }
 }
 
+/// What each light was last set to: `~/Library/Application Support/jim-production/Lights.json`.
+/// Sent again whenever a light links, so one that lost power comes back as it was set (owner, 30 Dec
+/// 2026). A bad file is reported and left alone, never overwritten or migrated.
+struct LightFile: Codable {
+    /// Light id to its setting.
+    var settings: [String: LightState]
+
+    static var url: URL {
+        URL.applicationSupportDirectory.appending(path: "jim-production/Lights.json")
+    }
+
+    /// nil when there is no file yet.
+    static func load(from url: URL = url) throws -> LightFile? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try JSONDecoder().decode(LightFile.self, from: Data(contentsOf: url))
+    }
+
+    func save(to url: URL = url) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: url, options: .atomic)
+    }
+}
+
 /// A scene being faded to.
 struct SceneFade {
     let scene: LightScene
@@ -217,24 +242,32 @@ extension Fleet {
         l.seenAt = now()
     }
 
+    /// A light's link came up or went. The light can't say what it is showing, and it may have lost
+    /// power while we were away, so its setting is sent again every time it becomes ready.
     func lightLinkChanged(_ l: Light, _ phase: LinkPhase, note: String?) {
         if let note {
             if case .failed = phase { l.log.warning(note) } else { l.log.info(note) }
         }
         if l.link.isLinked, !phase.isLinked {
-            // A light can be power-cycled while we're away: what we sent no longer holds.
-            if l.state != nil { l.log.info("Its settings are unknown until set again") }
-            l.state = nil
+            // What we sent may no longer hold.
             l.delivered = nil
             l.reportedOn = nil
             l.reportedAt = nil
             if let f = fade, f.from[l.id] != nil {
+                // Out of the fade: it comes back at the scene's setting.
                 var from = f.from
                 from[l.id] = nil
                 fade = SceneFade(scene: f.scene, from: from, startedAt: f.startedAt, duration: f.duration)
+                l.state = f.scene.lights[l.id] ?? l.state
             }
+            if let s = l.state, l.model != nil { l.log.info("It will be set to \(s.text) again when it links") }
         }
+        let wasReady = l.ready
         l.link = phase
+        if !wasReady, l.controllable, let s = l.state {
+            l.log.command("Linked: setting it to \(s.text), as it was last set here")
+            send(l, s)
+        }
     }
 
     /// Sends a light's new output: to the radio, or for a simulated light to its mock panel.
@@ -245,6 +278,37 @@ extension Fleet {
     func scenesSaved() {
         guard let scenesURL, scenesError == nil else { return }
         do { try SceneFile(scenes: scenes).save(to: scenesURL) } catch { log.alarm("Couldn't save the scenes: \(error.localizedDescription)") }
+    }
+
+    // MARK: Saved settings
+
+    /// What each real light should be showing: where its fade is going, or what it was last set to.
+    var lightSettings: [String: LightState] {
+        var out: [String: LightState] = [:]
+        for l in lights where !l.simulated {
+            if let f = fade, f.from[l.id] != nil, let target = f.scene.lights[l.id] { out[l.id] = target } else { out[l.id] = l.state }
+        }
+        return out
+    }
+
+    /// The saved settings, given to the lights before any of them links.
+    func restore(_ file: LightFile) {
+        for l in lights where !l.simulated { l.state = file.settings[l.id] }
+    }
+
+    /// A light's setting changed: Lights.json is written within a second. Not on every step of a
+    /// slider or a fade.
+    func lightSettingsChanged() {
+        guard lightsURL != nil, lightsError == nil, !lightsSaveQueued else { return }
+        lightsSaveQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.saveLightSettings() }
+    }
+
+    /// Writes Lights.json now. Also called before the app quits.
+    func saveLightSettings() {
+        lightsSaveQueued = false
+        guard let lightsURL, lightsError == nil else { return }
+        do { try LightFile(settings: lightSettings).save(to: lightsURL) } catch { log.alarm("Couldn't save the lights' settings: \(error.localizedDescription)") }
     }
 
     // MARK: Scenes
@@ -296,38 +360,40 @@ extension Fleet {
         }
     }
 
-    /// Fades every light in `scene` to its setting. A light that isn't linked, or whose model we
-    /// don't know, is skipped with a note in its log. A real light whose settings are unknown (not
-    /// set since it linked) is cut straight to the scene: a fade would have to guess where it starts.
+    /// Fades every light in `scene` to its setting. A light whose model we don't know, or that
+    /// can't show the setting, is skipped with a warning in its log. A light that isn't linked takes
+    /// the setting as its own and is sent it when it links. A linked light that has never been set
+    /// is cut straight to the scene: a fade would have to guess where it starts.
     func apply(_ scene: LightScene) {
         let t = now()
         var from: [String: LightState] = [:]
         for (id, target) in scene.lights {
             guard let l = light(id) else { continue }
-            guard let why = notSendable(l, target) else {
-                if let start = l.state {
-                    from[id] = start
-                    l.log.command("Scene \(scene.name): \(scene.fade > 0 ? "fading to \(target.text) over \(fadeText(scene.fade))" : "cut to \(target.text)")")
-                } else {
-                    from[id] = target
-                    l.log.command("Scene \(scene.name): cut to \(target.text) (its settings weren't known, so no fade)")
-                }
-                continue
+            if let why = cantShow(l, target) {
+                l.log.warning("Scene \(scene.name) wants \(target.text): not sent, \(why)")
+            } else if !l.ready {
+                l.state = target
+                l.log.command("Scene \(scene.name): not linked, so it will be set to \(target.text) when it links")
+            } else if let start = l.state {
+                from[id] = start
+                l.log.command("Scene \(scene.name): \(scene.fade > 0 ? "fading to \(target.text) over \(fadeText(scene.fade))" : "cut to \(target.text)")")
+            } else {
+                from[id] = target
+                l.log.command("Scene \(scene.name): cut to \(target.text) (it had never been set, so no fade)")
             }
-            l.log.warning("Scene \(scene.name) wants \(target.text): not sent, \(why)")
         }
         log.command("Scene \(scene.name)")
         fade = SceneFade(scene: scene, from: from, startedAt: t, duration: scene.fade)
+        lightSettingsChanged()
         fadeTimer?.invalidate()
         stepFade()
         guard fade != nil else { return }
         fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeStep, repeats: true) { [weak self] _ in self?.stepFade() }
     }
 
-    /// Why `state` can't be sent to `l` now, or nil if it can.
-    func notSendable(_ l: Light, _ state: LightState) -> String? {
+    /// Why `l` can never show `state`, or nil if it can. Whether it is linked is another matter.
+    func cantShow(_ l: Light, _ state: LightState) -> String? {
         guard let model = l.model else { return "its model isn't known" }
-        guard l.link.isLinked else { return "the light isn't linked" }
         guard model.fit(state) != nil else { return "a \(model.text) can't show \(state.colour.kind.rawValue.lowercased())" }
         return nil
     }
@@ -349,9 +415,10 @@ extension Fleet {
         }
     }
 
-    /// Sets one light by hand (the detail view's controls). Ends any fade.
+    /// Sets one light (its page's controls, All On and All Off). Ends any fade. A light that isn't
+    /// linked takes the setting as its own and is sent it when it links.
     func set(_ l: Light, to state: LightState) {
-        if let why = notSendable(l, state) {
+        if let why = cantShow(l, state) {
             l.log.warning("Not sent: \(why)")
             return
         }
@@ -359,23 +426,26 @@ extension Fleet {
         endFade()
         guard state != l.state else { return }
         l.state = state
-        send(l, state)
+        lightSettingsChanged()
+        if l.ready { send(l, state) } else { l.log.command("Not linked: it will be set to \(state.text) when it links") }
     }
 
     private func endFade() {
         guard fade != nil else { return }
         fade = nil
         fadeTimer?.invalidate()
+        lightSettingsChanged()
     }
 
     // MARK: All lights
 
-    /// Lights that can be sent commands now.
-    var controllableLights: [Light] { lights.filter(\.controllable) }
+    /// Lights that can be given a setting: every one whose model we know, linked or not.
+    var settableLights: [Light] { lights.filter { $0.model != nil } }
 
-    /// Every linked light to standby at once. Their brightness and colour are kept for All On.
+    /// Every light to standby at once. Their brightness and colour are kept for All On. One that
+    /// isn't linked is sent standby when it links.
     func allLightsOff() {
-        let ls = controllableLights
+        let ls = settableLights
         guard !ls.isEmpty else { return }
         log.command("All lights off")
         for l in ls {
@@ -385,15 +455,15 @@ extension Fleet {
         }
     }
 
-    /// Every linked light back on at what it was last set to. A light never set since it linked
-    /// is left alone: there is nothing to go back to.
+    /// Every light back on at what it was last set to. A light that has never been set is left
+    /// alone: there is nothing to go back to.
     func allLightsOn() {
-        let ls = controllableLights
+        let ls = settableLights
         guard !ls.isEmpty else { return }
         log.command("All lights on")
         for l in ls {
             guard var s = l.state else {
-                l.log.info("All On: left alone, it hasn't been set since it linked")
+                l.log.info("All On: left alone, it has never been set here")
                 continue
             }
             s.on = true

@@ -505,6 +505,17 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
 - App icon: a microphone whose head is the owner's, as on Jim Box, in Liquid Glass
   (`scripts/icon/make.sh`). Icon Composer layers, so macOS draws the light, dark, clear and tinted looks.
 - First release, 0.1.0 (`scripts/release.sh`): a disk image on GitHub, not notarized. Not yet run on the devices.
+- Lights, after a survey of how other projects drive them (`research/02-neewer-lights.md`): every
+  well-used one holds a link per light, as we do, so the design stays. Three changes, none tried on
+  a real light:
+  - Each light's setting is saved (`Lights.json`) and sent again whenever the light links: at
+    launch, after a lost link, after it lost power (owner). A scene, All On or All Off chosen while
+    a light is away is where it comes back to.
+  - Quit closes the lights' links as well as the units'.
+  - The links' logic moved out of CoreBluetooth into `Engine/LightLinks.swift`, with `Radio` as its
+    adapter, and is tested against fake lights that lose power, go deaf and fail to connect
+    (`LightLinkTests.swift`). A mock light's page has Cut Power.
+  - Pace is unchanged at 5 frames a second until a fade can be tried on a panel.
 
 ## Next steps
 

@@ -175,9 +175,9 @@ struct LightingActions: View {
         if fleet.scenes.isEmpty { Text("No Scenes") }
         Divider()
         Button("All Lights On", systemImage: "lightbulb.max") { fleet.allLightsOn() }
-            .disabled(!fleet.controllableLights.contains { $0.state != nil })
+            .disabled(!fleet.settableLights.contains { $0.state != nil })
         Button("All Lights Off", systemImage: "lightbulb.slash") { fleet.allLightsOff() }
-            .disabled(fleet.controllableLights.isEmpty)
+            .disabled(fleet.settableLights.isEmpty)
     }
 }
 

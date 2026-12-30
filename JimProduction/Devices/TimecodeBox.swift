@@ -99,7 +99,8 @@ final class Light: Identifiable {
     var seenAt: Double?
     /// From the advert name, or given for a simulated light. Unknown models are never sent commands.
     var model: LightModel?
-    /// What we last asked for. nil until set since the link came up.
+    /// What we last asked for. Kept through a lost link and between launches (`LookFile`), and sent
+    /// again whenever the light links. nil until it has been set here.
     var state: LightState?
     /// The last state whose final frame went out (twice). Behind `state` while a change is being sent.
     var delivered: LightState?
@@ -114,8 +115,10 @@ final class Light: Identifiable {
     var id: String { record.mac }
     var name: String { record.name }
 
+    /// Its link is up and its command characteristic found.
+    var ready: Bool { link == .polling }
     /// Can be sent commands now.
-    var controllable: Bool { link.isLinked && model != nil }
+    var controllable: Bool { ready && model != nil }
 
     init(_ record: DeviceRecord, logDirectory: URL?, model: LightModel? = nil, simulated: Bool = false) {
         self.record = record
