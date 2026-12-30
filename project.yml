@@ -1,0 +1,56 @@
+# Source of truth for Unpleasant.xcodeproj. Regenerate with scripts/gen.sh after adding or
+# removing files; the generated project is not checked in.
+name: Unpleasant
+options:
+  bundleIdPrefix: net.unpleasant
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Unpleasant:
+    type: application
+    # macOS only for now; iPad is on the roadmap (docs/README.md). The code compiled for iPadOS on
+    # 15 Dec 2026: add iOS back here and set a team to resume.
+    supportedDestinations: [macOS]
+    sources: [Unpleasant]
+    info:
+      path: Unpleasant/Info.plist
+      properties:
+        CFBundleDisplayName: Unpleasant Production
+        NSBluetoothAlwaysUsageDescription: Links to the Deity recorders, timecode boxes and lights on set.
+        LSApplicationCategoryType: public.app-category.utilities
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.unpleasant.production
+        PRODUCT_NAME: Unpleasant
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_STYLE: Automatic
+        # Sign to run locally.
+        CODE_SIGN_IDENTITY: "-"
+  UnpleasantTests:
+    type: bundle.unit-test
+    supportedDestinations: [macOS]
+    sources:
+      - path: UnpleasantTests
+        excludes: [Fixtures]
+    dependencies:
+      - target: Unpleasant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.unpleasant.production.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Unpleasant.app/Contents/MacOS/Unpleasant
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Unpleasant:
+    build:
+      targets:
+        Unpleasant: all
+        UnpleasantTests: [test]
+    test:
+      targets: [UnpleasantTests]
