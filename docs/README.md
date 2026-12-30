@@ -504,6 +504,7 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
   again on the first launch. Not opened on the devices under the new name yet.
 - App icon: a microphone whose head is the owner's, as on Jim Box, in Liquid Glass
   (`scripts/icon/make.sh`). Icon Composer layers, so macOS draws the light, dark, clear and tinted looks.
+- First release, 0.1.0 (`scripts/release.sh`): a disk image on GitHub, not notarized. Not yet run on the devices.
 
 ## Next steps
 

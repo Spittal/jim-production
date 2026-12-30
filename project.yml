@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   JimProduction:
@@ -23,6 +23,8 @@ targets:
       properties:
         CFBundleDisplayName: Jim Production
         CFBundleName: Jim Production
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSBluetoothAlwaysUsageDescription: Links to the Deity recorders, timecode boxes and lights on set.
         LSApplicationCategoryType: public.app-category.utilities
     settings:

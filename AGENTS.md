@@ -26,6 +26,7 @@ scripts/gen.sh      # project.yml -> JimProduction.xcodeproj (after adding or re
 scripts/run.sh      # build and run against real devices
 scripts/run.sh --replay research/tools/demo1.log [--speed 4]   # drive the UI from a capture log
 scripts/check.sh    # self-check (frames, decoder, health replayed over fail1/demo1) + unit tests
+scripts/release.sh 0.1.0 [--publish]  # disk image, tested; --publish tags it and makes the GitHub release
 scripts/test-side.sh  # the same tests in .build/side, safe while the app is open
 ```
 
