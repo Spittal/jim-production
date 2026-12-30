@@ -516,6 +516,7 @@ Phase: **first app build** (macOS). Research continues alongside. Build and run 
     adapter, and is tested against fake lights that lose power, go deaf and fail to connect
     (`LightLinkTests.swift`). A mock light's page has Cut Power.
   - Pace is unchanged at 5 frames a second until a fade can be tried on a panel.
+- Release 0.1.1, with the lights' changes. Not yet run on the devices.
 
 ## Next steps
 
